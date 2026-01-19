@@ -42,21 +42,21 @@ export const usersApi = {
     search?: string;
     role?: string;
   }): Promise<UsersResponse> => {
-    const response = await api.get('/users', { params });
+    const response = await api.get('/admin/users', { params });
     return response.data;
   },
 
   getById: async (id: string): Promise<User> => {
-    const response = await api.get(`/users/${id}`);
+    const response = await api.get(`/admin/users/${id}`);
     return response.data;
   },
 
   update: async (id: string, data: UpdateUserDto): Promise<User> => {
-    const response = await api.patch(`/users/${id}`, data);
+    const response = await api.patch(`/admin/users/${id}`, data);
     return response.data;
   },
 
   delete: async (id: string): Promise<void> => {
-    await api.delete(`/users/${id}`);
+    await api.delete(`/admin/users/${id}`);
   },
 };

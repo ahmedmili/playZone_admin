@@ -16,8 +16,13 @@ class ApiClient {
   private client: AxiosInstance;
 
   constructor() {
+    // Ensure baseURL includes /api/v1 prefix
+    const baseURL = API_URL.endsWith('/api/v1') 
+      ? API_URL 
+      : `${API_URL.replace(/\/$/, '')}/api/v1`;
+    
     this.client = axios.create({
-      baseURL: API_URL,
+      baseURL: baseURL,
       headers: {
         'Content-Type': 'application/json',
       },

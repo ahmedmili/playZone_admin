@@ -16,6 +16,14 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "PlayZone Admin",
   description: "Panel d'administration PlayZone",
+  icons: {
+    icon: [
+      { url: '/five.png', sizes: 'any', type: 'image/png' },
+    ],
+    apple: [
+      { url: '/five.png', sizes: 'any', type: 'image/png' },
+    ],
+  },
 };
 
 export default function RootLayout({

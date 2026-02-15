@@ -1,40 +1,94 @@
 'use client';
 
+import { Suspense } from 'react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
-import { useState } from 'react';
+import { useState, useEffect, useRef } from 'react';
+import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import { stadiumsApi, type Stadium } from '@/lib/api/stadiums';
 import { useQuery } from '@tanstack/react-query';
+import { useDebouncedValue } from '@/lib/hooks/useDebouncedValue';
 import { Search, Edit, Trash2, Plus, MapPin } from 'lucide-react';
+import { TableSkeleton } from '@/components/ui/TableSkeleton';
+import { SortableTh } from '@/components/ui/SortableTh';
 
-export default function StadiumsPage() {
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState('');
-  const [cityFilter, setCityFilter] = useState('');
+const SEARCH_DEBOUNCE_MS = 400;
+
+function StadiumsPageContent() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const page = Math.max(1, parseInt(searchParams.get('page') ?? '1', 10));
+  const search = searchParams.get('search') ?? '';
+  const cityFilter = searchParams.get('city') ?? '';
+
+  const [searchInput, setSearchInput] = useState(search);
+  const [cityInput, setCityInput] = useState(cityFilter);
+  const [sortBy, setSortBy] = useState(() => searchParams.get('sort_by') ?? 'created_at');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>(() =>
+    searchParams.get('sort_order') === 'asc' ? 'asc' : 'desc'
+  );
+  const skipSyncSortRef = useRef(false);
+  const debouncedSearch = useDebouncedValue(searchInput, SEARCH_DEBOUNCE_MS);
+  const debouncedCity = useDebouncedValue(cityInput, SEARCH_DEBOUNCE_MS);
+
+  useEffect(() => {
+    setSearchInput(search);
+    setCityInput(cityFilter);
+  }, [search, cityFilter]);
+
+  useEffect(() => {
+    if (skipSyncSortRef.current) {
+      skipSyncSortRef.current = false;
+      return;
+    }
+    setSortBy(searchParams.get('sort_by') ?? 'created_at');
+    setSortOrder(searchParams.get('sort_order') === 'asc' ? 'asc' : 'desc');
+  }, [searchParams]);
+
+  useEffect(() => {
+    const urlSearch = searchParams.get('search') ?? '';
+    const urlCity = searchParams.get('city') ?? '';
+    if (urlSearch === debouncedSearch && urlCity === debouncedCity) return;
+    const params = new URLSearchParams(searchParams.toString());
+    if (debouncedSearch) params.set('search', debouncedSearch);
+    else params.delete('search');
+    if (debouncedCity) params.set('city', debouncedCity);
+    else params.delete('city');
+    params.set('page', '1');
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }, [debouncedSearch, debouncedCity, pathname, router, searchParams]);
+
+  const setPage = (updater: (p: number) => number) => {
+    const next = updater(page);
+    const params = new URLSearchParams(searchParams.toString());
+    params.set('page', String(Math.max(1, next)));
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  const setSort = (by: string, order: 'asc' | 'desc') => {
+    skipSyncSortRef.current = true;
+    setSortBy(by);
+    setSortOrder(order);
+    const params = new URLSearchParams(typeof window !== 'undefined' ? window.location.search : searchParams.toString());
+    params.set('sort_by', by);
+    params.set('sort_order', order);
+    params.set('page', '1');
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ['stadiums', page, search, cityFilter],
-    queryFn: () => stadiumsApi.getAll({ page, limit: 20, search, city: cityFilter || undefined }),
+    queryKey: ['stadiums', page, search, cityFilter, sortBy, sortOrder],
+    queryFn: () =>
+      stadiumsApi.getAll({
+        page,
+        limit: 20,
+        search,
+        city: cityFilter || undefined,
+        sort_by: sortBy,
+        sort_order: sortOrder,
+      }),
   });
-
-  if (isLoading) {
-    return (
-      <AdminLayout>
-        <div className="p-8">
-          <div className="text-center">Chargement...</div>
-        </div>
-      </AdminLayout>
-    );
-  }
-
-  if (error) {
-    return (
-      <AdminLayout>
-        <div className="p-8">
-          <div className="text-center text-red-600">Erreur lors du chargement des stades</div>
-        </div>
-      </AdminLayout>
-    );
-  }
 
   return (
     <AdminLayout>
@@ -57,30 +111,43 @@ export default function StadiumsPage() {
               <input
                 type="text"
                 placeholder="Rechercher un stade..."
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
                 className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
               />
             </div>
             <input
               type="text"
               placeholder="Ville..."
-              value={cityFilter}
-              onChange={(e) => setCityFilter(e.target.value)}
+              value={cityInput}
+              onChange={(e) => setCityInput(e.target.value)}
               className="px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
           </div>
 
           <div className="overflow-x-auto">
+            {error && (
+              <div className="mx-6 mt-4 py-2 text-sm text-red-600">
+                Erreur lors du chargement des stades.
+              </div>
+            )}
             <table className="w-full">
               <thead className="bg-gray-50">
                 <tr>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Stade
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                    Localisation
-                  </th>
+                  <SortableTh
+                    label="Stade"
+                    sortKey="name"
+                    currentSortBy={sortBy}
+                    currentSortOrder={sortOrder}
+                    onSort={setSort}
+                  />
+                  <SortableTh
+                    label="Localisation"
+                    sortKey="city"
+                    currentSortBy={sortBy}
+                    currentSortOrder={sortOrder}
+                    onSort={setSort}
+                  />
                   <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
                     Sports
                   </th>
@@ -96,7 +163,10 @@ export default function StadiumsPage() {
                 </tr>
               </thead>
               <tbody className="bg-white divide-y divide-gray-200">
-                {data?.data.map((stadium: Stadium) => (
+                {isLoading ? (
+                  <TableSkeleton cols={6} />
+                ) : (
+                data?.data.map((stadium: Stadium) => (
                   <tr key={stadium.id} className="hover:bg-gray-50">
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="text-sm font-medium text-gray-900">{stadium.name}</div>
@@ -152,12 +222,13 @@ export default function StadiumsPage() {
                       </div>
                     </td>
                   </tr>
-                ))}
+                ))
+                )}
               </tbody>
             </table>
           </div>
 
-          {data && (
+          {data && !isLoading && (
             <div className="px-6 py-4 border-t border-gray-200 flex items-center justify-between">
               <div className="text-sm text-gray-700">
                 Affichage de {data.data.length} sur {data.total} stades
@@ -172,7 +243,7 @@ export default function StadiumsPage() {
                 </button>
                 <button
                   onClick={() => setPage((p) => p + 1)}
-                  disabled={page * 20 >= (data.total || 0)}
+                  disabled={page * 20 >= (data.total ?? 0)}
                   className="px-4 py-2 border border-gray-300 rounded-lg disabled:opacity-50"
                 >
                   Suivant
@@ -183,5 +254,13 @@ export default function StadiumsPage() {
         </div>
       </div>
     </AdminLayout>
+  );
+}
+
+export default function StadiumsPage() {
+  return (
+    <Suspense fallback={<AdminLayout><div className="p-8">Chargement...</div></AdminLayout>}>
+      <StadiumsPageContent />
+    </Suspense>
   );
 }

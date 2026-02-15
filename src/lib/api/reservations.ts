@@ -30,6 +30,8 @@ export const reservationsApi = {
     status?: string;
     start_date?: string;
     end_date?: string;
+    sort_by?: string;
+    sort_order?: string;
   }): Promise<ReservationsResponse> => {
     const response = await api.get('/mobile/reservations', { params });
     return response.data;

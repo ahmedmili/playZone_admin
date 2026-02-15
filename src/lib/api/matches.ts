@@ -7,10 +7,12 @@ export interface Match {
   stadium_id: string | null;
   scheduled_datetime: string;
   status: string;
-  score_team1: number | null;
-  score_team2: number | null;
+  team1_score: number;
+  team2_score: number;
   created_at: string;
   updated_at: string;
+  team1?: { name: string };
+  team2?: { name: string } | null;
 }
 
 export interface MatchesResponse {
@@ -26,6 +28,8 @@ export const matchesApi = {
     limit?: number;
     status?: string;
     team_id?: string;
+    sort_by?: string;
+    sort_order?: string;
   }): Promise<MatchesResponse> => {
     const response = await api.get('/mobile/matches', { params });
     return response.data;

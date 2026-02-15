@@ -27,6 +27,8 @@ export const teamsApi = {
     limit?: number;
     sport_type?: string;
     search?: string;
+    sort_by?: string;
+    sort_order?: string;
   }): Promise<TeamsResponse> => {
     const response = await api.get('/mobile/teams', { params });
     return response.data;

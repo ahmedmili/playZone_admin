@@ -28,6 +28,7 @@ export interface UsersResponse {
 export interface UpdateUserDto {
   first_name?: string;
   last_name?: string;
+  email?: string;
   phone?: string;
   position?: string;
   skill_level?: string;
@@ -41,6 +42,8 @@ export const usersApi = {
     limit?: number;
     search?: string;
     role?: string;
+    sort_by?: string;
+    sort_order?: string;
   }): Promise<UsersResponse> => {
     const response = await api.get('/admin/users', { params });
     return response.data;

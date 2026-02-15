@@ -33,6 +33,8 @@ export const stadiumsApi = {
     city?: string;
     sport_type?: string;
     search?: string;
+    sort_by?: string;
+    sort_order?: string;
   }): Promise<StadiumsResponse> => {
     const response = await api.get('/mobile/stadiums', { params });
     return response.data;
